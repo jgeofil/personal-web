@@ -8,6 +8,57 @@ describe("sanitizeUrl", () => {
 		expect(sanitizeUrl("/about")).toBe("/about");
 		expect(sanitizeUrl("mailto:test@example.com")).toBe("mailto:test@example.com");
 		expect(sanitizeUrl("tel:+123456789")).toBe("tel:+123456789");
+		expect(sanitizeUrl("HTTPS://EXAMPLE.COM/path?a=1#frag")).toBe("HTTPS://EXAMPLE.COM/path?a=1#frag");
+		expect(sanitizeUrl("https://content.linkedin.com/content/dam/x/jcr:content/img.png")).toBe("https://content.linkedin.com/content/dam/x/jcr:content/img.png");
+		expect(sanitizeUrl("MAILTO:test@example.com?subject=Re:hi")).toBe("MAILTO:test@example.com?subject=Re:hi");
+	});
+
+	it("should allow relative paths, query strings, and fragments", () => {
+		expect(sanitizeUrl("/")).toBe("/");
+		expect(sanitizeUrl("/about")).toBe("/about");
+		expect(sanitizeUrl("cv")).toBe("cv");
+		expect(sanitizeUrl("./cv")).toBe("./cv");
+		expect(sanitizeUrl("../about")).toBe("../about");
+		expect(sanitizeUrl("./path:with:colon")).toBe("./path:with:colon");
+		expect(sanitizeUrl("/path/jcr:content/img.png")).toBe("/path/jcr:content/img.png");
+		expect(sanitizeUrl("docs/page:1")).toBe("docs/page:1");
+		expect(sanitizeUrl("#section")).toBe("#section");
+		expect(sanitizeUrl("#a:b")).toBe("#a:b");
+		expect(sanitizeUrl("?page=2")).toBe("?page=2");
+		expect(sanitizeUrl("?a=b:c")).toBe("?a=b:c");
+	});
+
+	it("should block non-allowlisted protocols", () => {
+		expect(sanitizeUrl("file:///etc/passwd")).toBe("#");
+		expect(sanitizeUrl("ftp://example.com/file")).toBe("#");
+		expect(sanitizeUrl("filesystem:https://example.com/temporary/file")).toBe("#");
+		expect(sanitizeUrl("about:blank")).toBe("#");
+		expect(sanitizeUrl("chrome://settings")).toBe("#");
+		expect(sanitizeUrl("custom+scheme:payload")).toBe("#");
+		expect(sanitizeUrl("sms:+123456789")).toBe("#");
+		expect(sanitizeUrl(":alert(1)")).toBe("#");
+	});
+
+	it("should block protocol-relative and backslash-prefixed URLs", () => {
+		expect(sanitizeUrl("//evil.com")).toBe("#");
+		expect(sanitizeUrl("///evil.com")).toBe("#");
+		expect(sanitizeUrl("/\\evil.com")).toBe("#");
+		expect(sanitizeUrl("\\/evil.com")).toBe("#");
+		expect(sanitizeUrl("\\\\evil.com")).toBe("#");
+		expect(sanitizeUrl("\\evil.com")).toBe("#");
+		expect(sanitizeUrl("/ /evil.com")).toBe("#");
+		expect(sanitizeUrl("/\t/evil.com")).toBe("#");
+		expect(sanitizeUrl("%2f%2fevil.com")).toBe("#");
+		expect(sanitizeUrl("&#x2f;&#x2f;evil.com")).toBe("#");
+	});
+
+	it("should block malformed or whitespace-obfuscated allowlisted protocols", () => {
+		expect(sanitizeUrl("https:javascript:alert(1)")).toBe("#");
+		expect(sanitizeUrl("http:alert(1)")).toBe("#");
+		expect(sanitizeUrl("https://")).toBe("#");
+		expect(sanitizeUrl("h t t p s : //google.com")).toBe("#");
+		expect(sanitizeUrl("m a i l t o : test@example.com")).toBe("#");
+		expect(sanitizeUrl("https&col\x00on;//example.com")).toBe("#");
 	});
 
 	it("should return # for blocked protocols", () => {
@@ -36,6 +87,7 @@ describe("sanitizeUrl", () => {
 		expect(sanitizeUrl("javascript\x00:alert(1)")).toBe("#");
 		expect(sanitizeUrl("javascript\r\n:alert(1)")).toBe("#");
 		expect(sanitizeUrl("data\t:text/html,<html>")).toBe("#");
+		expect(sanitizeUrl("javascript&col\x00on;alert(1)")).toBe("#");
 	});
 
 	it("should block obfuscated protocols with HTML entities", () => {
@@ -49,9 +101,11 @@ describe("sanitizeUrl", () => {
 		expect(sanitizeUrl("javascript&tab;:alert(1)")).toBe("#");
 		expect(sanitizeUrl("javascript&newline;:alert(1)")).toBe("#");
 		// Missing trailing semicolon
-		expect(sanitizeUrl("&#x6A;avascript:alert(1)")).toBe("#");
-		expect(sanitizeUrl("javascript&#58;alert(1)")).toBe("#");
-		expect(sanitizeUrl("javascript&colon;alert(1)")).toBe("#");
+		expect(sanitizeUrl("&#x6Aavascript:alert(1)")).toBe("#");
+		expect(sanitizeUrl("&#106avascript:alert(1)")).toBe("#");
+		expect(sanitizeUrl("javascript&#58alert(1)")).toBe("#");
+		expect(sanitizeUrl("javascript&#x3A/alert(1)")).toBe("#");
+		expect(sanitizeUrl("javascript&colonalert(1)")).toBe("#");
 	});
 
 	it("should return # for non-string inputs", () => {

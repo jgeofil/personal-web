@@ -17,3 +17,13 @@
 ## 2024-05-24 - Safari VoiceOver list semantics bug
 **Learning:** Safari and VoiceOver remove list semantics from `<ul>` elements when `list-style: none` is applied. This prevents screen reader users from accessing list navigation features (like item counts).
 **Action:** Always explicitly add `role="list"` to `<ul>` or `<ol>` elements when using `list-style: none` to ensure list semantics are preserved for all screen readers.
+
+## 2024-05-25 - Screen reader noise from contact separators
+**Learning:** Text separators like `|` in contact info headers are read aloud by screen readers ("vertical line"), creating unnecessary noise.
+**Action:** Always wrap purely decorative text separators in `<span aria-hidden="true">` to ensure a cleaner screen reader experience.
+## 2024-09-16 - Add Skip-to-content link
+**Learning:** Centralizing skip links in layout components requires consumer pages to coordinate by explicitly providing the anchor ID (e.g. `id="main-content"`). This pattern enforces consistency but creates an implicit contract.
+**Action:** Always check the root layout file when implementing global accessibility features like skip links to ensure they cascade correctly across all views, and document required IDs.
+## 2024-10-14 - Skip Link Target Focus
+**Learning:** In Astro/SPA applications, skip-to-content links require the target element (e.g., `<main>`) to have `tabindex="-1"` for focus to programmatically shift to it. Without it, screen readers may not read the new context, and keyboard focus may jump back to the top. It's also important to add `outline: none` to the target to prevent a large focus ring around the entire main content area when it receives programmatic focus.
+**Action:** Always add `tabindex="-1"` to the target of a skip link and suppress its focus ring in the global CSS.

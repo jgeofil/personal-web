@@ -1,6 +1,8 @@
 const CONTROL_CHARS_REGEX = /[\x00-\x1F\x7F-\x9F]/g;
 const WHITESPACE_REGEX = /\s+/g;
 const COLON_ENTITY_REGEX = /&colon;/g;
+const ALLOWED_PROTOCOLS = new Set(["https:", "http:", "mailto:", "tel:"]);
+const SCHEME_PREFIX_REGEX = /^([^/?#:]*):/;
 
 export function sanitizeUrl(url) {
 	if (typeof url !== "string") {
@@ -43,13 +45,40 @@ export function sanitizeUrl(url) {
 		.replace(WHITESPACE_REGEX, "")
 		.replace(COLON_ENTITY_REGEX, ":");
 
+	// Reject protocol-relative URLs (e.g. //evil.com, /\evil.com) and backslash-prefixed paths
 	if (
-		lowerUrl.startsWith("javascript:") ||
-		lowerUrl.startsWith("data:") ||
-		lowerUrl.startsWith("vbscript:") ||
-		lowerUrl.startsWith("blob:")
+		lowerUrl.startsWith("//") ||
+		lowerUrl.startsWith("/\\") ||
+		lowerUrl.startsWith("\\")
 	) {
 		return "#";
+	}
+
+	// If a scheme is present (a colon before any '/', '?', or '#'), enforce the protocol allowlist
+	const schemeMatch = lowerUrl.match(SCHEME_PREFIX_REGEX);
+	if (schemeMatch) {
+		const protocol = `${schemeMatch[1]}:`;
+		if (!ALLOWED_PROTOCOLS.has(protocol)) {
+			return "#";
+		}
+
+		// Ensure the sanitized URL itself starts cleanly with the allowed protocol
+		const sanitizedLower = sanitized.toLowerCase();
+		if (protocol === "http:" || protocol === "https:") {
+			if (!sanitizedLower.startsWith(`${protocol}//`)) {
+				return "#";
+			}
+			try {
+				const parsed = new URL(sanitized);
+				if (parsed.protocol !== protocol) {
+					return "#";
+				}
+			} catch {
+				return "#";
+			}
+		} else if (!sanitizedLower.startsWith(protocol)) {
+			return "#";
+		}
 	}
 
 	return sanitized;
